@@ -34,10 +34,14 @@ function runSubmissionPackager(): void {
     const dossierBytes = buildDossier(outputRoot, SUBMISSION_CAPS);
     const outPath = join(outputRoot, 'dossier.json');
     writeFileSync(outPath, dossierBytes);
-    const parsed = JSON.parse(Buffer.from(dossierBytes).toString('utf8')) as { images?: unknown[]; text?: string };
+    const parsed = JSON.parse(Buffer.from(dossierBytes).toString('utf8')) as {
+      schema?: string;
+      images?: unknown[];
+      text?: string;
+    };
     const textBytes = Buffer.byteLength(parsed.text ?? '', 'utf8');
     console.log(
-      `Packaged dossier.json: ${parsed.images?.length ?? 0} screenshots, text ${textBytes}/${SUBMISSION_CAPS.text_max_bytes} bytes`,
+      `Packaged ${parsed.schema ?? 'dossier'}: ${parsed.images?.length ?? 0} images, text ${textBytes}/${SUBMISSION_CAPS.text_max_bytes} bytes`,
     );
   } catch (err) {
     if (err instanceof DossierError) {
