@@ -80,6 +80,7 @@ export function renderSectorChartOverlay(ctx, state, width, height) {
   const target = state.sector.planets.find((p) => p.id === state.selectedTargetId) || state.sector.planets[0];
   const sx = cx + state.ship.x * scale;
   const sy = cy + state.ship.y * scale;
+  const deferredLabels = [];
   if (target) {
     const tx = cx + target.x * scale;
     const ty = cy + target.y * scale;
@@ -104,18 +105,23 @@ export function renderSectorChartOverlay(ctx, state, width, height) {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Route Labels spaced cleanly apart along curve belly vs straight chord
-    ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
-    ctx.textAlign = 'center';
-    const midSlingX = 0.25 * sx + 0.5 * ctrlX + 0.25 * tx - 14;
-    const midSlingY = 0.25 * sy + 0.5 * ctrlY + 0.25 * ty - 26;
-    const midBurnX = (sx + tx) * 0.5 + 14;
-    const midBurnY = (sy + ty) * 0.5 + 32;
-    drawChartCurvePill(ctx, midSlingX, midSlingY, 'SLINGSHOT: LOW Δv', '#38c7b8');
-    drawChartCurvePill(ctx, midBurnX, midBurnY, 'HELIO-BURN: FAST DAYS', '#f1c665');
+    // Queue route labels to render ABOVE planets and ship diamond
+    const slingX = 0.25 * sx + 0.5 * ctrlX + 0.25 * tx - 10;
+    const slingY = 0.25 * sy + 0.5 * ctrlY + 0.25 * ty - 28;
+    const chordDx = tx - sx;
+    const chordDy = ty - sy;
+    const chordLen = Math.max(1, Math.hypot(chordDx, chordDy));
+    const perpX = -chordDy / chordLen;
+    const perpY = chordDx / chordLen;
+    const burnSign = perpY >= 0 ? 1 : -1;
+    const burnX = (sx + tx) * 0.5 + perpX * burnSign * 26;
+    const burnY = (sy + ty) * 0.5 + perpY * burnSign * 26;
+    deferredLabels.push({ x: slingX, y: slingY, text: 'SLINGSHOT: LOW Δv', color: '#38c7b8' });
+    deferredLabels.push({ x: burnX, y: burnY, text: 'HELIO-BURN: FAST DAYS', color: '#f1c665' });
   }
 
   // Plot planets on chart
+  let selectedBadge = null;
   for (let i = 0; i < state.sector.planets.length; i += 1) {
     const p = state.sector.planets[i];
     const px = cx + p.x * scale;
@@ -131,10 +137,7 @@ export function renderSectorChartOverlay(ctx, state, width, height) {
     ctx.stroke();
 
     if (isSel) {
-      ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
-      ctx.fillStyle = '#fbf4e4';
-      ctx.textAlign = 'left';
-      ctx.fillText(p.name, px + 12, py + 4);
+      selectedBadge = { x: px, y: py + 22, name: p.name };
     }
   }
 
@@ -151,7 +154,7 @@ export function renderSectorChartOverlay(ctx, state, width, height) {
   ctx.fill();
   ctx.stroke();
 
-  // Draw Ring Yield Multiplier Badges above planets so they are always crisp
+  // Draw Ring Yield Multiplier Badges, Route Labels, and Selected Planet Pill above planets & ship
   for (let i = 0; i < ringBadges.length; i += 1) {
     const b = ringBadges[i];
     ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
@@ -164,6 +167,16 @@ export function renderSectorChartOverlay(ctx, state, width, height) {
     ctx.fillStyle = b.unlocked ? b.accentColor : '#a3b3d1';
     ctx.textAlign = 'center';
     ctx.fillText(b.tag, b.x, b.y + 3);
+  }
+
+  ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+  ctx.textAlign = 'center';
+  for (let i = 0; i < deferredLabels.length; i += 1) {
+    const lbl = deferredLabels[i];
+    drawChartCurvePill(ctx, lbl.x, lbl.y, lbl.text, lbl.color);
+  }
+  if (selectedBadge) {
+    drawChartCurvePill(ctx, selectedBadge.x, selectedBadge.y, selectedBadge.name, '#ffffff');
   }
 
   // Right-side Strategic Route Comparison Panel (does not collide with top HUD or right log)
